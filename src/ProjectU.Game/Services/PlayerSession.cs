@@ -6,7 +6,7 @@ namespace ProjectU.Game.Services;
 
 /// <summary>
 /// 玩家会话管理
-/// 负责本地数据累积和与 PlayerGrain 的交互
+/// 负责本地数据累积、心跳续期和与 PlayerGrain 的交互
 /// </summary>
 public class PlayerSession
 {
@@ -18,14 +18,17 @@ public class PlayerSession
     private SessionToken? _token;
     private PlayerData _localData = new();
     private readonly string _gameInstanceId;
-    private DateTime _lastFlushTime = DateTime.UtcNow;
-    private readonly Timer _flushTimer;
 
-    // Flush 间隔（秒）
-    private const int FlushIntervalSeconds = 10;
+    // 定时器
+    private readonly Timer _flushTimer;
+    private readonly Timer _heartbeatTimer;
+
+    // 间隔配置
+    private const int FlushIntervalSeconds = 10;      // 数据刷新间隔
+    private const int HeartbeatIntervalSeconds = 30;  // 心跳间隔（应小于服务器端的 2 分钟超时）
 
     public string? PlayerId => _token?.PlayerId;
-    public bool IsLoggedIn => _token != null && _token.IsValid;
+    public bool IsLoggedIn => _token != null;
     public PlayerData LocalData => _localData;
     public SessionToken? Token => _token;
 
@@ -40,8 +43,15 @@ public class PlayerSession
         _onDataUpdated = onDataUpdated;
         _onKickedOut = onKickedOut;
 
-        // 启动定时 Flush
-        _flushTimer = new Timer(async _ => await FlushDataAsync(), null, TimeSpan.FromSeconds(FlushIntervalSeconds), TimeSpan.FromSeconds(FlushIntervalSeconds));
+        // 启动定时 Flush（每 10 秒）
+        _flushTimer = new Timer(async _ => await FlushDataAsync(), null,
+            TimeSpan.FromSeconds(FlushIntervalSeconds),
+            TimeSpan.FromSeconds(FlushIntervalSeconds));
+
+        // 启动定时心跳（每 30 秒，应小于服务器端的 2 分钟超时）
+        _heartbeatTimer = new Timer(async _ => await SendHeartbeatAsync(), null,
+            TimeSpan.FromSeconds(HeartbeatIntervalSeconds),
+            TimeSpan.FromSeconds(HeartbeatIntervalSeconds));
     }
 
     /// <summary>
@@ -76,8 +86,11 @@ public class PlayerSession
             {
                 _token = result.Token;
                 _localData = result.InitialData;
-                _lastFlushTime = DateTime.UtcNow;
                 _onDataUpdated(_localData);
+
+                Console.WriteLine($"Token issued: {_token.TokenId.ToString()[..8]}...");
+                Console.WriteLine($"Heartbeat interval: {HeartbeatIntervalSeconds}s");
+
                 return true;
             }
 
@@ -125,6 +138,39 @@ public class PlayerSession
     }
 
     /// <summary>
+    /// 发送心跳（续期 Token）
+    /// </summary>
+    private async Task SendHeartbeatAsync()
+    {
+        if (!IsLoggedIn || _token == null || _playerGrain == null)
+        {
+            return;
+        }
+
+        try
+        {
+            var isValid = await _playerGrain.HeartbeatAsync(_token);
+
+            if (!isValid)
+            {
+                Console.WriteLine("\n[!] Heartbeat failed - token may be invalid");
+                Console.Write("> ");
+                await LogoutAsync();
+            }
+            else
+            {
+                // 可选：显示心跳成功（调试用）
+                // Console.WriteLine($"[DEBUG] Heartbeat sent at {DateTime.Now:HH:mm:ss}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"\n[!] Heartbeat error: {ex.Message}");
+            Console.Write("> ");
+        }
+    }
+
+    /// <summary>
     /// 定时 Flush 数据到服务器
     /// </summary>
     private async Task FlushDataAsync()
@@ -141,7 +187,6 @@ public class PlayerSession
             if (result.Success && result.ServerData != null)
             {
                 _localData = result.ServerData;
-                _lastFlushTime = DateTime.UtcNow;
                 _onDataUpdated(_localData);
             }
             else if (result.TokenInvalid)
@@ -175,5 +220,6 @@ public class PlayerSession
     public void Dispose()
     {
         _flushTimer?.Dispose();
+        _heartbeatTimer?.Dispose();
     }
 }
