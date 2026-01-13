@@ -1,4 +1,6 @@
 using ProjectU.Game.Services;
+using ProjectU.Shared.Logging;
+using Serilog;
 
 namespace ProjectU.Game.Commands;
 
@@ -25,6 +27,8 @@ public class CommandProcessor
         var cmd = parts[0].ToLower();
         var args = parts.Skip(1).ToArray();
 
+        Log.Information("Processing command: {Command} {Args}", cmd, args.Length > 0 ? string.Join(" ", args) : "");
+
         switch (cmd)
         {
             case "login":
@@ -46,6 +50,7 @@ public class CommandProcessor
                 await HandleFlush();
                 break;
             default:
+                Log.Warning("Unknown command: {Command}", cmd);
                 Console.WriteLine($"Unknown command: {cmd}. Type 'help' for available commands.");
                 break;
         }
@@ -55,12 +60,14 @@ public class CommandProcessor
     {
         if (_session.IsLoggedIn)
         {
+            Log.Warning("Login attempt while already logged in");
             Console.WriteLine("You are already logged in. Logout first.");
             return;
         }
 
         if (args.Length == 0)
         {
+            Log.Warning("Login command missing playerId argument");
             Console.WriteLine("Usage: login <playerId>");
             return;
         }
@@ -71,7 +78,12 @@ public class CommandProcessor
         var success = await _session.LoginAsync(playerId);
         if (success)
         {
+            Log.Information("Player {PlayerId} logged in successfully", playerId);
             Console.WriteLine($"Logged in successfully! Welcome, {playerId}!");
+        }
+        else
+        {
+            Log.Error("Player {PlayerId} login failed", playerId);
         }
     }
 
@@ -79,11 +91,19 @@ public class CommandProcessor
     {
         if (!_session.IsLoggedIn)
         {
+            Log.Warning("Logout attempt while not logged in");
             Console.WriteLine("You are not logged in.");
             return;
         }
 
+        var playerId = _session.PlayerId;
         await _session.LogoutAsync();
+
+        if (playerId != null)
+        {
+            Log.Information("Player {PlayerId} logged out", playerId);
+        }
+
         Console.WriteLine("Logged out successfully.");
     }
 
@@ -91,17 +111,20 @@ public class CommandProcessor
     {
         if (!_session.IsLoggedIn)
         {
+            Log.Warning("AddHP attempted while not logged in");
             Console.WriteLine("You must login first.");
             return;
         }
 
         if (args.Length == 0 || !int.TryParse(args[0], out var value))
         {
+            Log.Warning("AddHP command missing or invalid value argument");
             Console.WriteLine("Usage: addhp <value>");
             return;
         }
 
         _session.ModifyHP(value);
+        Log.Information("HP modified by {Delta}: NewHP={NewHP}", value, _session.LocalData.HP);
         Console.WriteLine($"HP {(value >= 0 ? "increased" : "decreased")} by {Math.Abs(value)}. Current HP: {_session.LocalData.HP}");
 
         // 自动 flush
@@ -112,10 +135,12 @@ public class CommandProcessor
     {
         if (!_session.IsLoggedIn)
         {
+            Log.Warning("Flush attempted while not logged in");
             Console.WriteLine("You must login first.");
             return;
         }
 
+        Log.Information("Manual flush triggered");
         Console.WriteLine("Flushing data to server...");
         await _session.ManualFlushAsync();
         Console.WriteLine("Flush completed.");
@@ -125,6 +150,7 @@ public class CommandProcessor
     {
         if (!_session.IsLoggedIn)
         {
+            Log.Warning("Status requested while not logged in");
             Console.WriteLine("You are not logged in.");
             return;
         }
@@ -138,6 +164,9 @@ public class CommandProcessor
         Console.WriteLine($"Status: {data.Status}");
         Console.WriteLine($"Token Expires: {_session.Token?.ExpiresAt.ToLocalTime()}");
         Console.WriteLine("=====================\n");
+
+        Log.Debug("Status displayed for player {PlayerId}: HP={HP}, Status={Status}",
+            data.PlayerId, data.HP, data.Status);
     }
 
     private void ShowHelp()

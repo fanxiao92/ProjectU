@@ -1,0 +1,58 @@
+{
+  "Serilog": {
+    "Using": [
+      "Serilog.Sinks.Console",
+      "Serilog.Sinks.File",
+      "Serilog.Sinks.Async"
+    ],
+    "MinimumLevel": {
+      "Default": "Information",
+      "Override": {
+        "Microsoft": "Warning",
+        "Microsoft.Hosting": "Information",
+        "Orleans": "Information",
+        "ProjectU": "Debug"
+      }
+    },
+    "WriteTo": [
+      {
+        "Name": "Console",
+        "Args": {
+          "outputTemplate": "[{Timestamp:HH:mm:ss} {Level:u3}] [{TraceId}] [{PlayerId}] {Message:lj}{NewLine}{Exception}"
+        }
+      },
+      {
+        "Name": "Async",
+        "Args": {
+          "configure": [
+            {
+              "Name": "File",
+              "Args": {
+                "path": "logs/cluster-.log",
+                "rollingInterval": "Day",
+                "outputTemplate": "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] [TraceId:{TraceId}] [PlayerId:{PlayerId}] [SessionId:{SessionId}] {Message:lj}{NewLine}{Exception}",
+                "formatter": {
+                  "type": "Serilog.Formatting.Compact.CompactJsonFormatter, Serilog.Formatting.Compact"
+                },
+                "retainedFileCountLimit": 30,
+                "fileSizeLimitBytes": 104857600,
+                "rollOnFileSizeLimit": true,
+                "shared": true
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "Enrich": [
+      "FromLogContext",
+      "WithMachineName",
+      "WithThreadId",
+      "WithEnvironmentUserName"
+    ],
+    "Properties": {
+      "Application": "ProjectU.Cluster",
+      "Environment": "Development"
+    }
+  }
+}

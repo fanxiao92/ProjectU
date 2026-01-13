@@ -1,6 +1,8 @@
 using Orleans;
 using ProjectU.Cluster.Grains.Interfaces;
 using ProjectU.Cluster.Grains.Models;
+using ProjectU.Shared.Logging;
+using Serilog;
 
 namespace ProjectU.Game.Services;
 
@@ -59,48 +61,59 @@ public class PlayerSession
     /// </summary>
     public async Task<bool> LoginAsync(string playerId)
     {
-        try
+        // 添加 PlayerId 到日志上下文
+        using (LogContext.WithPlayer(playerId))
         {
-            _playerGrain = _clusterClient.GetGrain<IPlayerGrain>(playerId);
-
-            // 创建观察者
-            var observer = new GameSessionObserver(
-                onKickedOut: (reason) =>
-                {
-                    Console.WriteLine($"\n[!] You have been kicked out: {reason}");
-                    Console.Write("> ");
-                    _onKickedOut();
-                },
-                onTokenExpiring: (expiresAt) =>
-                {
-                    Console.WriteLine($"\n[!] Token expiring at: {expiresAt}");
-                    Console.Write("> ");
-                }
-            );
-
-            var observerRef = _clusterClient.CreateObjectReference<IGameSessionObserver>(observer);
-
-            var result = await _playerGrain.LoginAsync(_gameInstanceId, observerRef);
-
-            if (result.Success && result.Token != null && result.InitialData != null)
+            try
             {
-                _token = result.Token;
-                _localData = result.InitialData;
-                _onDataUpdated(_localData);
+                Log.Information("Player attempting to login from GameInstance {GameInstanceId}", _gameInstanceId);
+                _playerGrain = _clusterClient.GetGrain<IPlayerGrain>(playerId);
 
-                Console.WriteLine($"Token issued: {_token.TokenId.ToString()[..8]}...");
-                Console.WriteLine($"Heartbeat interval: {HeartbeatIntervalSeconds}s");
+                // 创建观察者
+                var observer = new GameSessionObserver(
+                    onKickedOut: (reason) =>
+                    {
+                        Log.Warning("Player has been kicked out: {Reason}", reason);
+                        Console.WriteLine($"\n[!] You have been kicked out: {reason}");
+                        Console.Write("> ");
+                        _onKickedOut();
+                    },
+                    onTokenExpiring: (expiresAt) =>
+                    {
+                        Log.Warning("Token expiring at: {ExpiresAt}", expiresAt);
+                        Console.WriteLine($"\n[!] Token expiring at: {expiresAt}");
+                        Console.Write("> ");
+                    }
+                );
 
-                return true;
+                var observerRef = _clusterClient.CreateObjectReference<IGameSessionObserver>(observer);
+
+                var result = await _playerGrain.LoginAsync(_gameInstanceId, observerRef);
+
+                if (result.Success && result.Token != null && result.InitialData != null)
+                {
+                    _token = result.Token;
+                    _localData = result.InitialData;
+                    _onDataUpdated(_localData);
+
+                    Log.Information("Login successful. Token: {TokenId}, HP: {HP}",
+                        _token.TokenId.ToString()[..8], _localData.HP);
+                    Console.WriteLine($"Token issued: {_token.TokenId.ToString()[..8]}...");
+                    Console.WriteLine($"Heartbeat interval: {HeartbeatIntervalSeconds}s");
+
+                    return true;
+                }
+
+                Log.Error("Login failed: {Message}", result.Message);
+                Console.WriteLine($"Login failed: {result.Message}");
+                return false;
             }
-
-            Console.WriteLine($"Login failed: {result.Message}");
-            return false;
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Login error: {ex.Message}");
-            return false;
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Login error occurred");
+                Console.WriteLine($"Login error: {ex.Message}");
+                return false;
+            }
         }
     }
 
@@ -109,6 +122,14 @@ public class PlayerSession
     /// </summary>
     public async Task LogoutAsync()
     {
+        if (_token?.PlayerId != null)
+        {
+            using (LogContext.WithPlayer(_token.PlayerId))
+            {
+                Log.Information("Player logging out");
+            }
+        }
+
         if (_token != null && _playerGrain != null)
         {
             try
@@ -117,6 +138,7 @@ public class PlayerSession
             }
             catch (Exception ex)
             {
+                Log.Error(ex, "Logout error occurred");
                 Console.WriteLine($"Logout error: {ex.Message}");
             }
         }
@@ -134,6 +156,16 @@ public class PlayerSession
         _localData.HP += delta;
         _localData.HP = Math.Clamp(_localData.HP, 0, _localData.MaxHP);
         _localData.LastModifiedAt = DateTime.UtcNow;
+
+        if (_token?.PlayerId != null)
+        {
+            using (LogContext.WithPlayer(_token.PlayerId))
+            {
+                Log.Debug("HP modified by {Delta}: {OldHP} -> {NewHP}",
+                    delta, _localData.HP - delta, _localData.HP);
+            }
+        }
+
         _onDataUpdated(_localData);
     }
 
@@ -147,26 +179,30 @@ public class PlayerSession
             return;
         }
 
-        try
+        using (LogContext.WithPlayer(_token.PlayerId))
         {
-            var isValid = await _playerGrain.HeartbeatAsync(_token);
+            try
+            {
+                var isValid = await _playerGrain.HeartbeatAsync(_token);
 
-            if (!isValid)
+                if (!isValid)
+                {
+                    Log.Warning("Heartbeat failed - token may be invalid");
+                    Console.WriteLine("\n[!] Heartbeat failed - token may be invalid");
+                    Console.Write("> ");
+                    await LogoutAsync();
+                }
+                else
+                {
+                    Log.Debug("Heartbeat sent successfully");
+                }
+            }
+            catch (Exception ex)
             {
-                Console.WriteLine("\n[!] Heartbeat failed - token may be invalid");
+                Log.Error(ex, "Heartbeat error occurred");
+                Console.WriteLine($"\n[!] Heartbeat error: {ex.Message}");
                 Console.Write("> ");
-                await LogoutAsync();
             }
-            else
-            {
-                // 可选：显示心跳成功（调试用）
-                // Console.WriteLine($"[DEBUG] Heartbeat sent at {DateTime.Now:HH:mm:ss}");
-            }
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"\n[!] Heartbeat error: {ex.Message}");
-            Console.Write("> ");
         }
     }
 
@@ -180,32 +216,42 @@ public class PlayerSession
             return;
         }
 
-        try
+        using (LogContext.WithPlayer(_token.PlayerId))
         {
-            var result = await _playerGrain.FlushDataAsync(_token, _localData);
+            try
+            {
+                Log.Debug("Flushing data to server: HP={HP}, Status={Status}",
+                    _localData.HP, _localData.Status);
 
-            if (result.Success && result.ServerData != null)
-            {
-                _localData = result.ServerData;
-                _onDataUpdated(_localData);
+                var result = await _playerGrain.FlushDataAsync(_token, _localData);
+
+                if (result.Success && result.ServerData != null)
+                {
+                    _localData = result.ServerData;
+                    _onDataUpdated(_localData);
+                    Log.Debug("Data flushed successfully");
+                }
+                else if (result.TokenInvalid)
+                {
+                    Log.Error("Token invalid or expired");
+                    Console.WriteLine("\n[!] Token invalid or expired, please login again");
+                    Console.Write("> ");
+                    await LogoutAsync();
+                }
+                else if (result.KickedOut)
+                {
+                    Log.Warning("Kicked out: {Message}", result.Message);
+                    Console.WriteLine($"\n[!] {result.Message}");
+                    Console.Write("> ");
+                    await LogoutAsync();
+                }
             }
-            else if (result.TokenInvalid)
+            catch (Exception ex)
             {
-                Console.WriteLine("\n[!] Token invalid or expired, please login again");
+                Log.Error(ex, "Flush error occurred");
+                Console.WriteLine($"\n[!] Flush error: {ex.Message}");
                 Console.Write("> ");
-                await LogoutAsync();
             }
-            else if (result.KickedOut)
-            {
-                Console.WriteLine($"\n[!] {result.Message}");
-                Console.Write("> ");
-                await LogoutAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"\n[!] Flush error: {ex.Message}");
-            Console.Write("> ");
         }
     }
 
