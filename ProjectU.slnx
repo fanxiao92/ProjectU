@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ProjectU.Cluster/ProjectU.Cluster.csproj" />
+    <Project Path="src/ProjectU.Game/ProjectU.Game.csproj" />
+  </Folder>
+</Solution>
