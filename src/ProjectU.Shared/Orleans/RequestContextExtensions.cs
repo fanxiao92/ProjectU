@@ -1,3 +1,7 @@
+// <copyright file="RequestContextExtensions.cs" company="PlaceholderCompany">
+// Copyright (c) PlaceholderCompany. All rights reserved.
+// </copyright>
+
 using Orleans.Runtime;
 using Serilog.Context;
 
@@ -5,7 +9,7 @@ namespace ProjectU.Shared.Orleans;
 
 /// <summary>
 /// Orleans RequestContext 集成，实现透明的链路追踪传播
-/// 类似 gRPC Metadata，追踪上下文自动跨 Grain 调用传播
+/// 类似 gRPC Metadata，追踪上下文自动跨 Grain 调用传播.
 /// </summary>
 public static class TraceContextExtensions
 {
@@ -15,12 +19,12 @@ public static class TraceContextExtensions
 
     /// <summary>
     /// 设置 Orleans RequestContext 并自动传播到 Serilog LogContext
-    /// RequestContext 会自动跨 Grain 调用传播，无需手动传递
+    /// RequestContext 会自动跨 Grain 调用传播，无需手动传递.
     /// </summary>
-    /// <param name="traceId">链路追踪 ID</param>
-    /// <param name="sessionId">会话 ID（Game 实例级别）</param>
-    /// <param name="playerId">玩家 ID（可选）</param>
-    /// <returns>用于清理资源的 IDisposable</returns>
+    /// <param name="traceId">链路追踪 ID.</param>
+    /// <param name="sessionId">会话 ID（Game 实例级别）.</param>
+    /// <param name="playerId">玩家 ID（可选）.</param>
+    /// <returns>用于清理资源的 IDisposable.</returns>
     public static IDisposable SetRequestContext(
         string traceId,
         string sessionId,
@@ -51,9 +55,9 @@ public static class TraceContextExtensions
 
     /// <summary>
     /// 从 Orleans RequestContext 获取追踪信息并注入到日志上下文
-    /// 用于 Grain 端自动提取客户端传递的追踪信息
+    /// 用于 Grain 端自动提取客户端传递的追踪信息.
     /// </summary>
-    /// <returns>用于清理资源的 IDisposable</returns>
+    /// <returns>用于清理资源的 IDisposable.</returns>
     public static IDisposable InjectFromRequestContext()
     {
         var traceId = RequestContext.Get(TraceIdKey) as string;
@@ -67,11 +71,13 @@ public static class TraceContextExtensions
         {
             logContext = LogContext.PushProperty(TraceIdKey, traceId);
         }
+
         if (sessionId != null)
         {
             var temp = LogContext.PushProperty(SessionIdKey, sessionId);
             logContext = logContext ?? temp;
         }
+
         if (playerId != null)
         {
             var temp = LogContext.PushProperty(PlayerIdKey, playerId);
@@ -84,26 +90,32 @@ public static class TraceContextExtensions
     }
 
     /// <summary>
-    /// 获取当前请求的 TraceId
+    /// 获取当前请求的 TraceId.
     /// </summary>
+    /// <returns></returns>
     public static string? GetTraceId() => RequestContext.Get(TraceIdKey) as string;
 
     /// <summary>
-    /// 获取当前请求的 SessionId
+    /// 获取当前请求的 SessionId.
     /// </summary>
+    /// <returns></returns>
     public static string? GetSessionId() => RequestContext.Get(SessionIdKey) as string;
 
     /// <summary>
-    /// 获取当前请求的 PlayerId
+    /// 获取当前请求的 PlayerId.
     /// </summary>
+    /// <returns></returns>
     public static string? GetPlayerId() => RequestContext.Get(PlayerIdKey) as string;
 
     /// <summary>
-    /// 空的 IDisposable，用于不需要清理的场景
+    /// 空的 IDisposable，用于不需要清理的场景.
     /// </summary>
     private class NullDisposable : IDisposable
     {
         public static readonly NullDisposable Instance = new NullDisposable();
-        public void Dispose() { }
+
+        public void Dispose()
+        {
+        }
     }
 }

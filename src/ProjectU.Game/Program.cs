@@ -1,11 +1,18 @@
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Configuration;
-using ProjectU.Game.Commands;
-using ProjectU.Game.Services;
-using ProjectU.Shared.Logging;
-using Serilog;
+// <copyright file="Program.cs" company="PlaceholderCompany">
+// Copyright (c) PlaceholderCompany. All rights reserved.
+// </copyright>
 
 namespace ProjectU.Game;
+
+using System.ComponentModel;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using ProjectU.Game.Services;
+using ProjectU.Shared.Configuration;
+using ProjectU.Shared.Logging;
+using Serilog;
 
 public class Program
 {
@@ -16,93 +23,58 @@ public class Program
         // 生成全局 SessionId（Game 实例级别）
         var sessionId = $"GameInstance_{Guid.NewGuid().ToString()[..8]}";
 
+        // 使用 .NET Generic Host
+        var builder = Host.CreateApplicationBuilder(args);
+
+        // 配置控制台生命周期选项
+        builder.Services.Configure<ConsoleLifetimeOptions>(opts =>
+        {
+            opts.SuppressStatusMessages = true;
+        });
+
+        // 加载配置
+        builder.Configuration
+            .SetBasePath(Directory.GetCurrentDirectory())
+            .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
+            .AddJsonFile("LoggingConfig.json", optional: false, reloadOnChange: true);
+
         // 配置 Serilog
         Log.Logger = new LoggerConfiguration()
-            .ReadFrom.Configuration(new ConfigurationBuilder()
-                .SetBasePath(Directory.GetCurrentDirectory())
-                .AddJsonFile("LoggingConfig.json", optional: false, reloadOnChange: true)
-                .Build())
+            .ReadFrom.Configuration(builder.Configuration)
             .Enrich.FromLogContext()
             .Enrich.WithProperty("SessionId", sessionId)
             .CreateLogger();
+
+        builder.Services.AddSerilog(Log.Logger);
+
+        // 绑定配置选项
+        builder.Services
+            .Configure<OrleansOptions>(builder.Configuration.GetSection("Orleans"))
+            .Configure<ApplicationOptions>(builder.Configuration.GetSection("Application"));
+
+        // 注册 Orleans 客户端服务
+        builder.Services
+            .AddSingleton<ClusterClientService>()
+            .AddHostedService(sp => sp.GetRequiredService<ClusterClientService>());
+
+        // 注册 Game 主机服务（处理命令行交互）
+        builder.Services.AddHostedService<GameHostService>();
+
+        var host = builder.Build();
 
         try
         {
             Log.Information("Starting ProjectU.Game Console Client...");
             Log.Information("SessionId: {SessionId}", sessionId);
 
-            // 使用 ServiceCollection 手动构建，无需 Host.CreateDefaultBuilder
-            var services = new ServiceCollection();
+            var orleansOptions = builder.Configuration.GetSection("Orleans").Get<OrleansOptions>()
+                ?? new OrleansOptions();
+            Log.Information(
+                "Configuration: ClusterId={ClusterId}, ServiceId={ServiceId}",
+                orleansOptions.ClusterId,
+                orleansOptions.ServiceId);
 
-            // 配置日志
-            services.AddLogging(logging => logging.AddSerilog());
-
-            // 注册服务
-            services.AddSingleton<ClusterClientService>();
-            services.AddHostedService(s => s.GetRequiredService<ClusterClientService>());
-
-            // 构建服务提供者
-            var provider = services.BuildServiceProvider();
-
-            // 获取 hosted service 并启动
-            var clientService = provider.GetRequiredService<ClusterClientService>();
-
-            // 等待客户端连接
-            await Task.Delay(2000);
-
-            if (clientService.Client == null)
-            {
-                Log.Error("Failed to connect to Orleans Cluster. Make sure ProjectU.Cluster is running.");
-                return;
-            }
-
-            Log.Information("Connected to Orleans Cluster");
-            Console.WriteLine("========================================");
-            Console.WriteLine("  Welcome to ProjectU.Game Console!");
-            Console.WriteLine("  Type 'help' for available commands");
-            Console.WriteLine($"  Session: {sessionId}");
-            Console.WriteLine("========================================\n");
-
-            // 创建会话和命令处理器
-            var session = new PlayerSession(
-                clientService.Client,
-                sessionId,
-                onDataUpdated: (data) =>
-                {
-                    // 数据更新时显示状态
-                },
-                onKickedOut: () =>
-                {
-                    Log.Warning("Player session kicked out");
-                }
-            );
-
-            var processor = new CommandProcessor(session);
-
-            // 主循环
-            while (true)
-            {
-                Console.Write("> ");
-                var input = Console.ReadLine();
-
-                if (string.IsNullOrWhiteSpace(input))
-                {
-                    continue;
-                }
-
-                if (input.ToLower() == "exit")
-                {
-                    break;
-                }
-
-                // TraceId 由 PlayerSession 内部生成和传播，无需手动设置
-                await processor.ProcessAsync(input);
-            }
-
-            // 清理
-            session.Dispose();
-
-            Log.Information("Goodbye!");
+            await host.RunAsync();
         }
         catch (Exception ex)
         {

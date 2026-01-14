@@ -1,41 +1,49 @@
-using Serilog;
-using Serilog.Context;
+// <copyright file="LogContext.cs" company="PlaceholderCompany">
+// Copyright (c) PlaceholderCompany. All rights reserved.
+// </copyright>
 
 namespace ProjectU.Shared.Logging;
 
+using Serilog;
+using Serilog.Context;
+
 /// <summary>
 /// 日志上下文管理器
-/// 用于在作用域内添加日志属性（PlayerId, SessionId, TraceId 等）
+/// 用于在作用域内添加日志属性（PlayerId, SessionId, TraceId 等）.
 /// </summary>
 public static class LogContext
 {
     /// <summary>
-    /// 创建玩家上下文，自动添加 PlayerId
+    /// 创建玩家上下文，自动添加 PlayerId.
     /// </summary>
+    /// <returns></returns>
     public static IDisposable WithPlayer(string playerId)
     {
         return Serilog.Context.LogContext.PushProperty("PlayerId", playerId);
     }
 
     /// <summary>
-    /// 创建会话上下文，自动添加 SessionId
+    /// 创建会话上下文，自动添加 SessionId.
     /// </summary>
+    /// <returns></returns>
     public static IDisposable WithSession(string sessionId)
     {
         return Serilog.Context.LogContext.PushProperty("SessionId", sessionId);
     }
 
     /// <summary>
-    /// 创建链路追踪上下文，自动添加 TraceId
+    /// 创建链路追踪上下文，自动添加 TraceId.
     /// </summary>
+    /// <returns></returns>
     public static IDisposable WithTrace(string traceId)
     {
         return Serilog.Context.LogContext.PushProperty("TraceId", traceId);
     }
 
     /// <summary>
-    /// 创建组合上下文（Trace + Session + Player）
+    /// 创建组合上下文（Trace + Session + Player）.
     /// </summary>
+    /// <returns></returns>
     public static IDisposable WithContext(string traceId, string sessionId, string? playerId = null)
     {
         var context = Serilog.Context.LogContext.PushProperty("TraceId", traceId);
@@ -50,16 +58,18 @@ public static class LogContext
     }
 
     /// <summary>
-    /// 创建自定义属性上下文
+    /// 创建自定义属性上下文.
     /// </summary>
+    /// <returns></returns>
     public static IDisposable WithProperty(string name, object value)
     {
         return Serilog.Context.LogContext.PushProperty(name, value);
     }
 
     /// <summary>
-    /// 创建多个自定义属性上下文
+    /// 创建多个自定义属性上下文.
     /// </summary>
+    /// <returns></returns>
     public static IDisposable WithProperties(IEnumerable<KeyValuePair<string, object>> properties)
     {
         IDisposable? context = null;
@@ -75,16 +85,16 @@ public static class LogContext
 
     private class CompositeDisposable : IDisposable
     {
-        private readonly IDisposable[] _disposables;
+        private readonly IDisposable[] disposables;
 
         public CompositeDisposable(params IDisposable[] disposables)
         {
-            _disposables = disposables;
+            this.disposables = disposables;
         }
 
         public void Dispose()
         {
-            foreach (var disposable in _disposables)
+            foreach (var disposable in this.disposables)
             {
                 disposable.Dispose();
             }
@@ -93,6 +103,8 @@ public static class LogContext
 
     private class EmptyDisposable : IDisposable
     {
-        public void Dispose() { }
+        public void Dispose()
+        {
+        }
     }
 }

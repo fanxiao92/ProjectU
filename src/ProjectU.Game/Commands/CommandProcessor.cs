@@ -1,19 +1,23 @@
+// <copyright file="CommandProcessor.cs" company="PlaceholderCompany">
+// Copyright (c) PlaceholderCompany. All rights reserved.
+// </copyright>
+
+namespace ProjectU.Game.Commands;
+
 using ProjectU.Game.Services;
 using ProjectU.Shared.Logging;
 using Serilog;
 
-namespace ProjectU.Game.Commands;
-
 /// <summary>
-/// 命令处理器
+/// 命令处理器.
 /// </summary>
 public class CommandProcessor
 {
-    private readonly PlayerSession _session;
+    private readonly PlayerSession session;
 
     public CommandProcessor(PlayerSession session)
     {
-        _session = session;
+        this.session = session;
     }
 
     public async Task ProcessAsync(string command)
@@ -27,27 +31,27 @@ public class CommandProcessor
         var cmd = parts[0].ToLower();
         var args = parts.Skip(1).ToArray();
 
-        Log.Information("Processing command: {Command} {Args}", cmd, args.Length > 0 ? string.Join(" ", args) : "");
+        Log.Information("Processing command: {Command} {Args}", cmd, args.Length > 0 ? string.Join(" ", args) : string.Empty);
 
         switch (cmd)
         {
             case "login":
-                await HandleLogin(args);
+                await this.HandleLogin(args);
                 break;
             case "logout":
-                await HandleLogout();
+                await this.HandleLogout();
                 break;
             case "addhp":
-                await HandleAddHP(args);
+                await this.HandleAddHP(args);
                 break;
             case "help":
-                ShowHelp();
+                this.ShowHelp();
                 break;
             case "status":
-                ShowStatus();
+                this.ShowStatus();
                 break;
             case "flush":
-                await HandleFlush();
+                await this.HandleFlush();
                 break;
             default:
                 Log.Warning("Unknown command: {Command}", cmd);
@@ -58,7 +62,7 @@ public class CommandProcessor
 
     private async Task HandleLogin(string[] args)
     {
-        if (_session.IsLoggedIn)
+        if (this.session.IsLoggedIn)
         {
             Log.Warning("Login attempt while already logged in");
             Console.WriteLine("You are already logged in. Logout first.");
@@ -75,7 +79,7 @@ public class CommandProcessor
         var playerId = args[0];
         Console.WriteLine($"Logging in as {playerId}...");
 
-        var success = await _session.LoginAsync(playerId);
+        var success = await this.session.LoginAsync(playerId);
         if (success)
         {
             Log.Information("Player {PlayerId} logged in successfully", playerId);
@@ -89,15 +93,15 @@ public class CommandProcessor
 
     private async Task HandleLogout()
     {
-        if (!_session.IsLoggedIn)
+        if (!this.session.IsLoggedIn)
         {
             Log.Warning("Logout attempt while not logged in");
             Console.WriteLine("You are not logged in.");
             return;
         }
 
-        var playerId = _session.PlayerId;
-        await _session.LogoutAsync();
+        var playerId = this.session.PlayerId;
+        await this.session.LogoutAsync();
 
         if (playerId != null)
         {
@@ -109,7 +113,7 @@ public class CommandProcessor
 
     private async Task HandleAddHP(string[] args)
     {
-        if (!_session.IsLoggedIn)
+        if (!this.session.IsLoggedIn)
         {
             Log.Warning("AddHP attempted while not logged in");
             Console.WriteLine("You must login first.");
@@ -123,17 +127,17 @@ public class CommandProcessor
             return;
         }
 
-        _session.ModifyHP(value);
-        Log.Information("HP modified by {Delta}: NewHP={NewHP}", value, _session.LocalData.HP);
-        Console.WriteLine($"HP {(value >= 0 ? "increased" : "decreased")} by {Math.Abs(value)}. Current HP: {_session.LocalData.HP}");
+        this.session.ModifyHP(value);
+        Log.Information("HP modified by {Delta}: NewHP={NewHP}", value, this.session.LocalData.HP);
+        Console.WriteLine($"HP {(value >= 0 ? "increased" : "decreased")} by {Math.Abs(value)}. Current HP: {this.session.LocalData.HP}");
 
         // 自动 flush
-        await _session.ManualFlushAsync();
+        await this.session.ManualFlushAsync();
     }
 
     private async Task HandleFlush()
     {
-        if (!_session.IsLoggedIn)
+        if (!this.session.IsLoggedIn)
         {
             Log.Warning("Flush attempted while not logged in");
             Console.WriteLine("You must login first.");
@@ -142,30 +146,31 @@ public class CommandProcessor
 
         Log.Information("Manual flush triggered");
         Console.WriteLine("Flushing data to server...");
-        await _session.ManualFlushAsync();
+        await this.session.ManualFlushAsync();
         Console.WriteLine("Flush completed.");
     }
 
     private void ShowStatus()
     {
-        if (!_session.IsLoggedIn)
+        if (!this.session.IsLoggedIn)
         {
             Log.Warning("Status requested while not logged in");
             Console.WriteLine("You are not logged in.");
             return;
         }
 
-        var data = _session.LocalData;
+        var data = this.session.LocalData;
         Console.WriteLine($"\n=== Player Status ===");
         Console.WriteLine($"Player ID: {data.PlayerId}");
         Console.WriteLine($"HP: {data.HP}/{data.MaxHP}");
         Console.WriteLine($"Level: {data.Level}");
         Console.WriteLine($"Experience: {data.Experience}");
         Console.WriteLine($"Status: {data.Status}");
-        Console.WriteLine($"Token Expires: {_session.Token?.ExpiresAt.ToLocalTime()}");
+        Console.WriteLine($"Token Expires: {this.session.Token?.ExpiresAt.ToLocalTime()}");
         Console.WriteLine("=====================\n");
 
-        Log.Debug("Status displayed for player {PlayerId}: HP={HP}, Status={Status}",
+        Log.Debug(
+            "Status displayed for player {PlayerId}: HP={HP}, Status={Status}",
             data.PlayerId, data.HP, data.Status);
     }
 

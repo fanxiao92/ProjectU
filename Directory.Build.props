@@ -1,0 +1,88 @@
+<Project>
+  <PropertyGroup>
+    <!-- 所有配置都严格模式：将警告视为错误 -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningsAsErrors>$(WarningsAsErrors);NU1605</WarningsAsErrors>
+
+    <!-- 启用分析模式 -->
+    <AnalysisMode>Recommended</AnalysisMode>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+
+    <!-- 代码质量 -->
+    <Deterministic>true</Deterministic>
+    <Features>strict</Features>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- 生成 XML 文档注释 -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- NoWarn: 不强制要求 XML 文档注释 -->
+    <NoWarn>$(NoWarn);1591;SA1611;SA1616;SA1600;SA1633</NoWarn>
+
+    <!-- 分析器规则调整 -->
+    <NoWarn>$(NoWarn);CA1716</NoWarn> <!-- 允许使用 Shared 作为命名空间 -->
+    <NoWarn>$(NoWarn);SA1200</NoWarn> <!-- 允许 using 语句在 namespace 外部 -->
+    <NoWarn>$(NoWarn);SA1649</NoWarn> <!-- 允许文件名与类型名不完全匹配 -->
+    <NoWarn>$(NoWarn);SA1651</NoWarn> <!-- 允许占位符版权文本 -->
+    <NoWarn>$(NoWarn);S3260</NoWarn> <!-- 不要求 private 类必须是 sealed -->
+    <NoWarn>$(NoWarn);CA1852</NoWarn> <!-- 同上 -->
+    <NoWarn>$(NoWarn);S3881</NoWarn> <!-- 不强制完整的 Dispose 模式 -->
+    <NoWarn>$(NoWarn);S1854</NoWarn> <!-- 允许看似无用的赋值（可能有特殊用途） -->
+    <NoWarn>$(NoWarn);CA1305</NoWarn> <!-- 允许使用不带 IFormatProvider 的方法 -->
+    <NoWarn>$(NoWarn);CA1805</NoWarn> <!-- 允许显式初始化为默认值 -->
+    <NoWarn>$(NoWarn);S1118</NoWarn> <!-- 允许非 static 的 Program 类 -->
+    <NoWarn>$(NoWarn);SA1203</NoWarn> <!-- 不强制常量字段顺序 -->
+    <NoWarn>$(NoWarn);CA1848</NoWarn> <!-- 不强制使用 LoggerMessage 委托 -->
+    <NoWarn>$(NoWarn);SA1117</NoWarn> <!-- 允许参数混合换行 -->
+    <NoWarn>$(NoWarn);S6966</NoWarn> <!-- 允许使用 CloseAndFlush -->
+    <NoWarn>$(NoWarn);S2953</NoWarn> <!-- 允许使用 typeof -->
+    <NoWarn>$(NoWarn);S2325</NoWarn> <!-- 允许使用 var -->
+    <NoWarn>$(NoWarn);SA1201</NoWarn> <!-- 不强制构造函数顺序 -->
+    <NoWarn>$(NoWarn);SA1202</NoWarn> <!-- 不强制成员访问级别顺序 -->
+    <NoWarn>$(NoWarn);SA1214</NoWarn> <!-- 不强制 readonly 字段顺序 -->
+    <NoWarn>$(NoWarn);CA1816</NoWarn> <!-- 不强制 GC.SuppressFinalize -->
+    <NoWarn>$(NoWarn);CA1001</NoWarn> <!-- 不强制 disposable 类型检查 -->
+    <NoWarn>$(NoWarn);CA1311</NoWarn> <!-- 允许使用不指定 culture 的方法 -->
+    <NoWarn>$(NoWarn);CA1304</NoWarn> <!-- 允许使用 ToLower() 等 -->
+    <NoWarn>$(NoWarn);CA1862</NoWarn> <!-- 允许使用 ToLower() 比较 -->
+    <NoWarn>$(NoWarn);CA1822</NoWarn> <!-- 允许非 static 成员 -->
+
+    <!-- Serilog 分析器配置 -->
+    <SerilogLogContextPropertyAnalyzers>true</SerilogLogContextPropertyAnalyzers>
+    <SerilogMessageTemplateProviderAnalyzers>true</SerilogMessageTemplateProviderAnalyzers>
+
+    <!-- Husky.NET 自动化配置 -->
+    <HuskyHooksEnabled>true</HuskyHooksEnabled>
+    <HuskyAutoInstall>true</HuskyAutoInstall>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 代码分析器包 -->
+    <PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+
+    <PackageReference Include="StyleCop.Analyzers">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+
+    <PackageReference Include="SerilogAnalyzer">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+
+    <PackageReference Include="SonarAnalyzer.CSharp">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <!-- StyleCop 配置文件链接 -->
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)stylecop.json" Link="stylecop.json" />
+  </ItemGroup>
+</Project>

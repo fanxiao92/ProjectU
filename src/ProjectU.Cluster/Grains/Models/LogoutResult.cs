@@ -1,11 +1,16 @@
+// <copyright file="LogoutResult.cs" company="PlaceholderCompany">
+// Copyright (c) PlaceholderCompany. All rights reserved.
+// </copyright>
+
 namespace ProjectU.Cluster.Grains.Models;
 
 /// <summary>
-/// 登出结果
+/// 登出结果.
 /// </summary>
 public class LogoutResult
 {
     public bool Success { get; set; }
+
     public string Message { get; set; } = string.Empty;
 
     public static LogoutResult Succeed()
@@ -13,7 +18,7 @@ public class LogoutResult
         return new LogoutResult
         {
             Success = true,
-            Message = "Logout successful"
+            Message = "Logout successful",
         };
     }
 
@@ -22,7 +27,7 @@ public class LogoutResult
         return new LogoutResult
         {
             Success = false,
-            Message = message
+            Message = message,
         };
     }
 }

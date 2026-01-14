@@ -289,3 +289,21 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# 本地工具
+.dotnet/tools/
+
+# Husky
+.husky/_/
+
+# 构建结果
+*.msixpdf
+
+# IDE
+.idea/
+*.sln.iml
+.vscode/
+
+# 测试结果
+TestResults/
+*.trx

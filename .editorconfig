@@ -1,0 +1,74 @@
+# .editorconfig for ProjectU
+# 参考: https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/style-rules
+
+root = true
+
+[*.cs]
+# 新行偏好
+end_of_line = lf
+insert_final_newline = true
+charset = utf-8
+
+# 缩进偏好
+indent_style = space
+indent_size = 4
+
+# 命名约定（符合项目现有风格）
+dotnet_naming_rule.interface_should_be_begins_with_i.severity = warning
+dotnet_naming_rule.interface_should_be_begins_with_i.symbols = interface
+dotnet_naming_rule.interface_should_be_begins_with_i.style = begins_with_i
+
+dotnet_naming_rule.types_should_be_pascal_case.severity = warning
+dotnet_naming_rule.types_should_be_pascal_case.symbols = types
+dotnet_naming_rule.types_should_be_pascal_case.style = pascal_case
+
+dotnet_naming_rule.methods_should_be_pascal_case.severity = warning
+dotnet_naming_rule.methods_should_be_pascal_case.symbols = methods
+dotnet_naming_rule.methods_should_be_pascal_case.style = pascal_case
+
+dotnet_naming_rule.private_fields_should_be_camel_case_with_underscore.severity = warning
+dotnet_naming_rule.private_fields_should_be_camel_case_with_underscore.symbols = private_fields
+dotnet_naming_rule.private_fields_should_be_camel_case_with_underscore.style = camel_case_with_underscore
+
+# 符号规范
+dotnet_naming_symbols.interface.applicable_kinds = interface
+dotnet_naming_symbols.types.applicable_kinds = class, struct, interface, enum
+dotnet_naming_symbols.methods.applicable_kinds = method
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+
+# 命名样式
+dotnet_naming_style.pascal_case.capitalization = pascal_case
+dotnet_naming_style.begins_with_i.required_prefix = I
+dotnet_naming_style.begins_with_i.capitalization = pascal_case
+dotnet_naming_style.camel_case_with_underscore.required_prefix = _
+dotnet_naming_style.camel_case_with_underscore.capitalization = camel_case
+
+# C# 代码风格设置
+csharp_prefer_braces = true:silent
+csharp_prefer_simple_using_statement = true:suggestion
+csharp_style_prefer_switch_expression = true:suggestion
+csharp_style_prefer_pattern_matching = true:suggestion
+
+# 语言关键字 vs BCL 类型
+dotnet_style_predefined_type_for_locals_parameters_members = true:silent
+dotnet_style_predefined_type_for_member_access = true:silent
+
+# Null 检查偏好
+dotnet_style_coalesce_expression = true:suggestion
+dotnet_style_null_propagation = true:suggestion
+dotnet_style_prefer_is_null_check_over_reference_equality_method = true:suggestion
+
+# 修饰符偏好
+dotnet_style_require_accessibility_modifiers = always:silent
+dotnet_style_readonly_field = true:suggestion
+
+# 参数偏好
+dotnet_code_quality_unused_parameters = all:suggestion
+
+# 格式化约定
+dotnet_sort_system_directives_first = true
+dotnet_separate_import_directive_groups = false
+
+# Serilog 特定规则
+dotnet_code_quality_unused_parameters = non_public:suggestion

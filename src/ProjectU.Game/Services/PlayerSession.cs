@@ -1,3 +1,9 @@
+// <copyright file="PlayerSession.cs" company="PlaceholderCompany">
+// Copyright (c) PlaceholderCompany. All rights reserved.
+// </copyright>
+
+namespace ProjectU.Game.Services;
+
 using Orleans;
 using ProjectU.Cluster.Grains.Interfaces;
 using ProjectU.Cluster.Grains.Models;
@@ -5,35 +11,36 @@ using ProjectU.Shared.Logging;
 using ProjectU.Shared.Orleans;
 using Serilog;
 
-namespace ProjectU.Game.Services;
-
 /// <summary>
 /// 玩家会话管理
-/// 负责本地数据累积、心跳续期和与 PlayerGrain 的交互
+/// 负责本地数据累积、心跳续期和与 PlayerGrain 的交互.
 /// </summary>
 public class PlayerSession
 {
-    private readonly IClusterClient _clusterClient;
-    private readonly Action<PlayerData> _onDataUpdated;
-    private readonly Action _onKickedOut;
+    private readonly IClusterClient clusterClient;
+    private readonly Action<PlayerData> onDataUpdated;
+    private readonly Action onKickedOut;
 
-    private IPlayerGrain? _playerGrain;
-    private SessionToken? _token;
-    private PlayerData _localData = new();
-    private readonly string _gameInstanceId;
+    private IPlayerGrain? playerGrain;
+    private SessionToken? token;
+    private PlayerData localData = new();
+    private readonly string gameInstanceId;
 
     // 定时器
-    private readonly Timer _flushTimer;
-    private readonly Timer _heartbeatTimer;
+    private readonly Timer flushTimer;
+    private readonly Timer heartbeatTimer;
 
     // 间隔配置
     private const int FlushIntervalSeconds = 10;      // 数据刷新间隔
     private const int HeartbeatIntervalSeconds = 30;  // 心跳间隔（应小于服务器端的 2 分钟超时）
 
-    public string? PlayerId => _token?.PlayerId;
-    public bool IsLoggedIn => _token != null;
-    public PlayerData LocalData => _localData;
-    public SessionToken? Token => _token;
+    public string? PlayerId => this.token?.PlayerId;
+
+    public bool IsLoggedIn => this.token != null;
+
+    public PlayerData LocalData => this.localData;
+
+    public SessionToken? Token => this.token;
 
     public PlayerSession(
         IClusterClient clusterClient,
@@ -41,36 +48,37 @@ public class PlayerSession
         Action<PlayerData> onDataUpdated,
         Action onKickedOut)
     {
-        _clusterClient = clusterClient;
-        _gameInstanceId = gameInstanceId;
-        _onDataUpdated = onDataUpdated;
-        _onKickedOut = onKickedOut;
+        this.clusterClient = clusterClient;
+        this.gameInstanceId = gameInstanceId;
+        this.onDataUpdated = onDataUpdated;
+        this.onKickedOut = onKickedOut;
 
         // 启动定时 Flush（每 10 秒）
-        _flushTimer = new Timer(async _ => await FlushDataAsync(), null,
+        this.flushTimer = new Timer(async _ => await this.FlushDataAsync(), null,
             TimeSpan.FromSeconds(FlushIntervalSeconds),
             TimeSpan.FromSeconds(FlushIntervalSeconds));
 
         // 启动定时心跳（每 30 秒，应小于服务器端的 2 分钟超时）
-        _heartbeatTimer = new Timer(async _ => await SendHeartbeatAsync(), null,
+        this.heartbeatTimer = new Timer(async _ => await this.SendHeartbeatAsync(), null,
             TimeSpan.FromSeconds(HeartbeatIntervalSeconds),
             TimeSpan.FromSeconds(HeartbeatIntervalSeconds));
     }
 
     /// <summary>
-    /// 登录玩家
+    /// 登录玩家.
     /// </summary>
+    /// <returns><placeholder>A <see cref="Task"/> representing the asynchronous operation.</placeholder></returns>
     public async Task<bool> LoginAsync(string playerId)
     {
         // 生成 TraceId 并设置 RequestContext（自动传播到 Grain）
         var traceId = TraceIdGenerator.Generate();
 
-        using (TraceContextExtensions.SetRequestContext(traceId, _gameInstanceId, playerId))
+        using (TraceContextExtensions.SetRequestContext(traceId, this.gameInstanceId, playerId))
         {
             try
             {
-                Log.Information("Player attempting to login from GameInstance {GameInstanceId}", _gameInstanceId);
-                _playerGrain = _clusterClient.GetGrain<IPlayerGrain>(playerId);
+                Log.Information("Player attempting to login from GameInstance {GameInstanceId}", this.gameInstanceId);
+                this.playerGrain = this.clusterClient.GetGrain<IPlayerGrain>(playerId);
 
                 // 创建观察者
                 var observer = new GameSessionObserver(
@@ -79,29 +87,29 @@ public class PlayerSession
                         Log.Warning("Player has been kicked out: {Reason}", reason);
                         Console.WriteLine($"\n[!] You have been kicked out: {reason}");
                         Console.Write("> ");
-                        _onKickedOut();
+                        this.onKickedOut();
                     },
                     onTokenExpiring: (expiresAt) =>
                     {
                         Log.Warning("Token expiring at: {ExpiresAt}", expiresAt);
                         Console.WriteLine($"\n[!] Token expiring at: {expiresAt}");
                         Console.Write("> ");
-                    }
-                );
+                    });
 
-                var observerRef = _clusterClient.CreateObjectReference<IGameSessionObserver>(observer);
+                var observerRef = this.clusterClient.CreateObjectReference<IGameSessionObserver>(observer);
 
-                var result = await _playerGrain.LoginAsync(_gameInstanceId, observerRef);
+                var result = await this.playerGrain.LoginAsync(this.gameInstanceId, observerRef);
 
                 if (result.Success && result.Token != null && result.InitialData != null)
                 {
-                    _token = result.Token;
-                    _localData = result.InitialData;
-                    _onDataUpdated(_localData);
+                    this.token = result.Token;
+                    this.localData = result.InitialData;
+                    this.onDataUpdated(this.localData);
 
-                    Log.Information("Login successful. Token: {TokenId}, HP: {HP}",
-                        _token.TokenId.ToString()[..8], _localData.HP);
-                    Console.WriteLine($"Token issued: {_token.TokenId.ToString()[..8]}...");
+                    Log.Information(
+                        "Login successful. Token: {TokenId}, HP: {HP}",
+                        this.token.TokenId.ToString()[..8], this.localData.HP);
+                    Console.WriteLine($"Token issued: {this.token.TokenId.ToString()[..8]}...");
                     Console.WriteLine($"Heartbeat interval: {HeartbeatIntervalSeconds}s");
 
                     return true;
@@ -121,24 +129,25 @@ public class PlayerSession
     }
 
     /// <summary>
-    /// 登出
+    /// 登出.
     /// </summary>
+    /// <returns><placeholder>A <see cref="Task"/> representing the asynchronous operation.</placeholder></returns>
     public async Task LogoutAsync()
     {
-        if (_token?.PlayerId != null)
+        if (this.token?.PlayerId != null)
         {
             var traceId = TraceIdGenerator.Generate();
-            using (TraceContextExtensions.SetRequestContext(traceId, _gameInstanceId, _token.PlayerId))
+            using (TraceContextExtensions.SetRequestContext(traceId, this.gameInstanceId, this.token.PlayerId))
             {
                 Log.Information("Player logging out");
             }
         }
 
-        if (_token != null && _playerGrain != null)
+        if (this.token != null && this.playerGrain != null)
         {
             try
             {
-                await _playerGrain.LogoutAsync(_token);
+                await this.playerGrain.LogoutAsync(this.token);
             }
             catch (Exception ex)
             {
@@ -147,39 +156,40 @@ public class PlayerSession
             }
         }
 
-        _token = null;
-        _playerGrain = null;
-        _localData = new PlayerData();
+        this.token = null;
+        this.playerGrain = null;
+        this.localData = new PlayerData();
     }
 
     /// <summary>
-    /// 修改 HP（本地立即更新，稍后 flush）
+    /// 修改 HP（本地立即更新，稍后 flush）.
     /// </summary>
     public void ModifyHP(int delta)
     {
-        _localData.HP += delta;
-        _localData.HP = Math.Clamp(_localData.HP, 0, _localData.MaxHP);
-        _localData.LastModifiedAt = DateTime.UtcNow;
+        this.localData.HP += delta;
+        this.localData.HP = Math.Clamp(this.localData.HP, 0, this.localData.MaxHP);
+        this.localData.LastModifiedAt = DateTime.UtcNow;
 
-        if (_token?.PlayerId != null)
+        if (this.token?.PlayerId != null)
         {
             var traceId = TraceIdGenerator.Generate();
-            using (TraceContextExtensions.SetRequestContext(traceId, _gameInstanceId, _token.PlayerId))
+            using (TraceContextExtensions.SetRequestContext(traceId, this.gameInstanceId, this.token.PlayerId))
             {
-                Log.Debug("HP modified by {Delta}: {OldHP} -> {NewHP}",
-                    delta, _localData.HP - delta, _localData.HP);
+                Log.Debug(
+                    "HP modified by {Delta}: {OldHP} -> {NewHP}",
+                    delta, this.localData.HP - delta, this.localData.HP);
             }
         }
 
-        _onDataUpdated(_localData);
+        this.onDataUpdated(this.localData);
     }
 
     /// <summary>
-    /// 发送心跳（续期 Token）
+    /// 发送心跳（续期 Token）.
     /// </summary>
     private async Task SendHeartbeatAsync()
     {
-        if (!IsLoggedIn || _token == null || _playerGrain == null)
+        if (!this.IsLoggedIn || this.token == null || this.playerGrain == null)
         {
             return;
         }
@@ -187,18 +197,18 @@ public class PlayerSession
         // 使用现有的 TraceId（如果没有则生成新的）
         var traceId = TraceContextExtensions.GetTraceId() ?? TraceIdGenerator.Generate();
 
-        using (TraceContextExtensions.SetRequestContext(traceId, _gameInstanceId, _token.PlayerId))
+        using (TraceContextExtensions.SetRequestContext(traceId, this.gameInstanceId, this.token.PlayerId))
         {
             try
             {
-                var isValid = await _playerGrain.HeartbeatAsync(_token);
+                var isValid = await this.playerGrain.HeartbeatAsync(this.token);
 
                 if (!isValid)
                 {
                     Log.Warning("Heartbeat failed - token may be invalid");
                     Console.WriteLine("\n[!] Heartbeat failed - token may be invalid");
                     Console.Write("> ");
-                    await LogoutAsync();
+                    await this.LogoutAsync();
                 }
                 else
                 {
@@ -215,11 +225,11 @@ public class PlayerSession
     }
 
     /// <summary>
-    /// 定时 Flush 数据到服务器
+    /// 定时 Flush 数据到服务器.
     /// </summary>
     private async Task FlushDataAsync()
     {
-        if (!IsLoggedIn || _token == null || _playerGrain == null)
+        if (!this.IsLoggedIn || this.token == null || this.playerGrain == null)
         {
             return;
         }
@@ -227,19 +237,20 @@ public class PlayerSession
         // 使用现有的 TraceId（如果没有则生成新的）
         var traceId = TraceContextExtensions.GetTraceId() ?? TraceIdGenerator.Generate();
 
-        using (TraceContextExtensions.SetRequestContext(traceId, _gameInstanceId, _token.PlayerId))
+        using (TraceContextExtensions.SetRequestContext(traceId, this.gameInstanceId, this.token.PlayerId))
         {
             try
             {
-                Log.Debug("Flushing data to server: HP={HP}, Status={Status}",
-                    _localData.HP, _localData.Status);
+                Log.Debug(
+                    "Flushing data to server: HP={HP}, Status={Status}",
+                    this.localData.HP, this.localData.Status);
 
-                var result = await _playerGrain.FlushDataAsync(_token, _localData);
+                var result = await this.playerGrain.FlushDataAsync(this.token, this.localData);
 
                 if (result.Success && result.ServerData != null)
                 {
-                    _localData = result.ServerData;
-                    _onDataUpdated(_localData);
+                    this.localData = result.ServerData;
+                    this.onDataUpdated(this.localData);
                     Log.Debug("Data flushed successfully");
                 }
                 else if (result.TokenInvalid)
@@ -247,14 +258,14 @@ public class PlayerSession
                     Log.Error("Token invalid or expired");
                     Console.WriteLine("\n[!] Token invalid or expired, please login again");
                     Console.Write("> ");
-                    await LogoutAsync();
+                    await this.LogoutAsync();
                 }
                 else if (result.KickedOut)
                 {
                     Log.Warning("Kicked out: {Message}", result.Message);
                     Console.WriteLine($"\n[!] {result.Message}");
                     Console.Write("> ");
-                    await LogoutAsync();
+                    await this.LogoutAsync();
                 }
             }
             catch (Exception ex)
@@ -267,16 +278,17 @@ public class PlayerSession
     }
 
     /// <summary>
-    /// 手动 Flush 数据
+    /// 手动 Flush 数据.
     /// </summary>
+    /// <returns><placeholder>A <see cref="Task"/> representing the asynchronous operation.</placeholder></returns>
     public async Task ManualFlushAsync()
     {
-        await FlushDataAsync();
+        await this.FlushDataAsync();
     }
 
     public void Dispose()
     {
-        _flushTimer?.Dispose();
-        _heartbeatTimer?.Dispose();
+        this.flushTimer?.Dispose();
+        this.heartbeatTimer?.Dispose();
     }
 }

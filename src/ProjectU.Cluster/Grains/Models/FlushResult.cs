@@ -1,14 +1,22 @@
+// <copyright file="FlushResult.cs" company="PlaceholderCompany">
+// Copyright (c) PlaceholderCompany. All rights reserved.
+// </copyright>
+
 namespace ProjectU.Cluster.Grains.Models;
 
 /// <summary>
-/// Flush 结果
+/// Flush 结果.
 /// </summary>
 public class FlushResult
 {
     public bool Success { get; set; }
+
     public PlayerData? ServerData { get; set; }
+
     public string Message { get; set; } = string.Empty;
+
     public bool TokenInvalid { get; set; }
+
     public bool KickedOut { get; set; }
 
     public static FlushResult Succeed(PlayerData serverData)
@@ -17,7 +25,7 @@ public class FlushResult
         {
             Success = true,
             ServerData = serverData,
-            Message = "Flush successful"
+            Message = "Flush successful",
         };
     }
 
@@ -27,7 +35,7 @@ public class FlushResult
         {
             Success = false,
             TokenInvalid = true,
-            Message = "Token is invalid or expired"
+            Message = "Token is invalid or expired",
         };
     }
 
@@ -37,7 +45,7 @@ public class FlushResult
         {
             Success = false,
             KickedOut = true,
-            Message = "You have been kicked out due to new login"
+            Message = "You have been kicked out due to new login",
         };
     }
 
@@ -46,7 +54,7 @@ public class FlushResult
         return new FlushResult
         {
             Success = false,
-            Message = message
+            Message = message,
         };
     }
 }
