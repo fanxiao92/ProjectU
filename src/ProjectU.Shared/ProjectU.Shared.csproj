@@ -7,8 +7,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Orleans.Core" Version="9.0.0" />
-    <PackageReference Include="Serilog" Version="4.2.0" />
+    <PackageReference Include="Microsoft.Orleans.Core" />
+    <PackageReference Include="Serilog" />
   </ItemGroup>
 
 </Project>
