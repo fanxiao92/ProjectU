@@ -295,3 +295,89 @@ grep "SessionId:GameInstance_a1b2c3d4" logs/*.log
 - [ ] 添加 Serilog.Sinks.Elasticsearch 直接写入 ES
 - [ ] 集成 OpenTelemetry 进行分布式追踪
 - [ ] 添加性能日志（响应时间、吞吐量）
+
+---
+
+## Orleans RequestContext 集成（透明化链路追踪）
+
+### 概述
+
+项目使用 Orleans 内置的 `RequestContext` 机制实现透明的链路追踪传播，无需手动传递 TraceId。
+
+### 工作原理
+
+类似 gRPC 的 Metadata 机制：
+- **客户端**: 使用 `TraceContextExtensions.SetRequestContext()` 设置上下文
+- **Orleans**: 自动将 RequestContext 跨 Grain 调用传播
+- **服务端**: 使用 `TraceContextExtensions.InjectFromRequestContext()` 提取上下文
+
+### 使用示例
+
+#### 客户端（ProjectU.Game）
+
+```csharp
+// PlayerSession.cs
+public async Task<bool> LoginAsync(string playerId)
+{
+    var traceId = TraceIdGenerator.Generate();
+
+    // 设置 RequestContext（自动传播到 Grain）
+    using (TraceContextExtensions.SetRequestContext(traceId, _gameInstanceId, playerId))
+    {
+        Log.Information("Player attempting to login"); // 日志自动包含 TraceId/SessionId/PlayerId
+        var grain = _clusterClient.GetGrain<IPlayerGrain>(playerId);
+        var result = await grain.LoginAsync(_gameInstanceId); // TraceId 自动传播
+    }
+}
+```
+
+#### 服务端（ProjectU.Cluster）
+
+```csharp
+// PlayerGrain.cs
+public async Task<LoginResult> LoginAsync(string gameInstanceId)
+{
+    // 从 RequestContext 自动注入到日志上下文
+    using (TraceContextExtensions.InjectFromRequestContext())
+    {
+        // 日志自动包含客户端传递的 TraceId/SessionId/PlayerId
+        _logger.LogInformation("Player {PlayerId} attempting to login", playerId);
+
+        // 业务逻辑...
+    }
+}
+```
+
+### 优势
+
+1. **业务代码清洁**: 无需在每个方法签名中传递 TraceId
+2. **自动传播**: Orleans 自动处理 RequestContext 跨 Grain 调用传递
+3. **类型安全**: 强类型访问请求上下文
+4. **最小侵入**: 追踪逻辑与业务逻辑完全解耦
+
+### 依赖包优化
+
+为减少 Docker 镜像体积，使用最小化的 Serilog 包集合：
+
+```xml
+<!-- 核心包 -->
+<PackageReference Include="Serilog" Version="4.2.0" />
+<PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
+<PackageReference Include="Serilog.Settings.Configuration" Version="8.0.0" />
+<PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
+<PackageReference Include="Serilog.Sinks.Async" Version="2.1.0" />
+<PackageReference Include="Serilog.Formatting.Compact" Version="3.0.0" />
+
+<!-- Enrichers -->
+<PackageReference Include="Serilog.Enrichers.Thread" Version="4.0.0" />
+<PackageReference Include="Serilog.Enrichers.Environment" Version="2.3.0" />
+<PackageReference Include="Serilog.Enrichers.Process" Version="2.0.1" />
+
+<!-- 扩展 -->
+<PackageReference Include="Serilog.Extensions.Hosting" Version="8.0.0" />
+```
+
+**移除的包**（不必要的重量级依赖）:
+- `Serilog.AspNetCore` - 仅用于 ASP.NET Core HTTP 应用
+- `Serilog.Enrichers.ClientInfo` - 仅用于 HTTP 请求上下文
+- `Serilog.Enrichers.Span` - 由 Orleans RequestContext 替代

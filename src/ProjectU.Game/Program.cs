@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Configuration;
 using ProjectU.Game.Commands;
 using ProjectU.Game.Services;
@@ -32,17 +31,23 @@ public class Program
             Log.Information("Starting ProjectU.Game Console Client...");
             Log.Information("SessionId: {SessionId}", sessionId);
 
-            var host = Host.CreateDefaultBuilder(args)
-                .UseSerilog()
-                .ConfigureServices(services =>
-                {
-                    services.AddSingleton<ClusterClientService>();
-                    services.AddHostedService(s => s.GetRequiredService<ClusterClientService>());
-                })
-                .Build();
+            // 使用 ServiceCollection 手动构建，无需 Host.CreateDefaultBuilder
+            var services = new ServiceCollection();
 
-            // 等待 Orleans 客户端连接
-            var clientService = host.Services.GetRequiredService<ClusterClientService>();
+            // 配置日志
+            services.AddLogging(logging => logging.AddSerilog());
+
+            // 注册服务
+            services.AddSingleton<ClusterClientService>();
+            services.AddHostedService(s => s.GetRequiredService<ClusterClientService>());
+
+            // 构建服务提供者
+            var provider = services.BuildServiceProvider();
+
+            // 获取 hosted service 并启动
+            var clientService = provider.GetRequiredService<ClusterClientService>();
+
+            // 等待客户端连接
             await Task.Delay(2000);
 
             if (clientService.Client == null)
@@ -55,7 +60,7 @@ public class Program
             Console.WriteLine("========================================");
             Console.WriteLine("  Welcome to ProjectU.Game Console!");
             Console.WriteLine("  Type 'help' for available commands");
-            Console.WriteLine("  Session: {SessionId}", sessionId);
+            Console.WriteLine($"  Session: {sessionId}");
             Console.WriteLine("========================================\n");
 
             // 创建会话和命令处理器
@@ -90,16 +95,12 @@ public class Program
                     break;
                 }
 
-                // 为每个命令生成 TraceId
-                using (LogContext.WithTrace(TraceIdGenerator.Generate()))
-                {
-                    await processor.ProcessAsync(input);
-                }
+                // TraceId 由 PlayerSession 内部生成和传播，无需手动设置
+                await processor.ProcessAsync(input);
             }
 
             // 清理
             session.Dispose();
-            await host.StopAsync();
 
             Log.Information("Goodbye!");
         }

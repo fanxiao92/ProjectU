@@ -9,7 +9,6 @@
       "Default": "Information",
       "Override": {
         "Microsoft": "Warning",
-        "Microsoft.Hosting": "Information",
         "ProjectU": "Debug"
       }
     },
@@ -45,8 +44,8 @@
     ],
     "Enrich": [
       "FromLogContext",
-      "WithMachineName",
-      "WithThreadId"
+      "WithThreadId",
+      "WithEnvironmentUserName"
     ],
     "Properties": {
       "Application": "ProjectU.Game",

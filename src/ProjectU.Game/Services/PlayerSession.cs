@@ -2,6 +2,7 @@ using Orleans;
 using ProjectU.Cluster.Grains.Interfaces;
 using ProjectU.Cluster.Grains.Models;
 using ProjectU.Shared.Logging;
+using ProjectU.Shared.Orleans;
 using Serilog;
 
 namespace ProjectU.Game.Services;
@@ -61,8 +62,10 @@ public class PlayerSession
     /// </summary>
     public async Task<bool> LoginAsync(string playerId)
     {
-        // 添加 PlayerId 到日志上下文
-        using (LogContext.WithPlayer(playerId))
+        // 生成 TraceId 并设置 RequestContext（自动传播到 Grain）
+        var traceId = TraceIdGenerator.Generate();
+
+        using (TraceContextExtensions.SetRequestContext(traceId, _gameInstanceId, playerId))
         {
             try
             {
@@ -124,7 +127,8 @@ public class PlayerSession
     {
         if (_token?.PlayerId != null)
         {
-            using (LogContext.WithPlayer(_token.PlayerId))
+            var traceId = TraceIdGenerator.Generate();
+            using (TraceContextExtensions.SetRequestContext(traceId, _gameInstanceId, _token.PlayerId))
             {
                 Log.Information("Player logging out");
             }
@@ -159,7 +163,8 @@ public class PlayerSession
 
         if (_token?.PlayerId != null)
         {
-            using (LogContext.WithPlayer(_token.PlayerId))
+            var traceId = TraceIdGenerator.Generate();
+            using (TraceContextExtensions.SetRequestContext(traceId, _gameInstanceId, _token.PlayerId))
             {
                 Log.Debug("HP modified by {Delta}: {OldHP} -> {NewHP}",
                     delta, _localData.HP - delta, _localData.HP);
@@ -179,7 +184,10 @@ public class PlayerSession
             return;
         }
 
-        using (LogContext.WithPlayer(_token.PlayerId))
+        // 使用现有的 TraceId（如果没有则生成新的）
+        var traceId = TraceContextExtensions.GetTraceId() ?? TraceIdGenerator.Generate();
+
+        using (TraceContextExtensions.SetRequestContext(traceId, _gameInstanceId, _token.PlayerId))
         {
             try
             {
@@ -216,7 +224,10 @@ public class PlayerSession
             return;
         }
 
-        using (LogContext.WithPlayer(_token.PlayerId))
+        // 使用现有的 TraceId（如果没有则生成新的）
+        var traceId = TraceContextExtensions.GetTraceId() ?? TraceIdGenerator.Generate();
+
+        using (TraceContextExtensions.SetRequestContext(traceId, _gameInstanceId, _token.PlayerId))
         {
             try
             {
