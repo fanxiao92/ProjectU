@@ -48,6 +48,7 @@
     <NoWarn>$(NoWarn);CA1304</NoWarn> <!-- 允许使用 ToLower() 等 -->
     <NoWarn>$(NoWarn);CA1862</NoWarn> <!-- 允许使用 ToLower() 比较 -->
     <NoWarn>$(NoWarn);CA1822</NoWarn> <!-- 允许非 static 成员 -->
+    <NoWarn>$(NoWarn);SA1309</NoWarn> <!-- 允许私有字段使用下划线前缀 -->
 
     <!-- Serilog 分析器配置 -->
     <SerilogLogContextPropertyAnalyzers>true</SerilogLogContextPropertyAnalyzers>

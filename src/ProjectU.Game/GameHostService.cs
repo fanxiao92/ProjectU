@@ -17,10 +17,10 @@ using ProjectU.Game.Services;
 /// </summary>
 public class GameHostService : BackgroundService
 {
-    private readonly ILogger<GameHostService> logger;
-    private readonly IServiceProvider serviceProvider;
-    private readonly IHostApplicationLifetime appLifetime;
-    private readonly IConfiguration configuration;
+    private readonly ILogger<GameHostService> _logger;
+    private readonly IServiceProvider _serviceProvider;
+    private readonly IHostApplicationLifetime _appLifetime;
+    private readonly IConfiguration _configuration;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GameHostService"/> class.
@@ -35,33 +35,33 @@ public class GameHostService : BackgroundService
         IHostApplicationLifetime appLifetime,
         IConfiguration configuration)
     {
-        this.logger = logger;
-        this.serviceProvider = serviceProvider;
-        this.appLifetime = appLifetime;
-        this.configuration = configuration;
+        this._logger = logger;
+        this._serviceProvider = serviceProvider;
+        this._appLifetime = appLifetime;
+        this._configuration = configuration;
     }
 
     /// <inheritdoc/>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // 获取 SessionId（从配置或生成新的）
-        var sessionId = this.configuration["SessionId"] ?? $"GameInstance_{Guid.NewGuid().ToString()[..8]}";
+        var sessionId = this._configuration["SessionId"] ?? $"GameInstance_{Guid.NewGuid().ToString()[..8]}";
 
         // 获取 Orleans 客户端
-        var clientService = this.serviceProvider.GetRequiredService<ClusterClientService>();
+        var clientService = this._serviceProvider.GetRequiredService<ClusterClientService>();
 
         // 等待客户端连接
         await Task.Delay(2000, stoppingToken);
 
         if (clientService.Client == null)
         {
-            this.logger.LogError(
+            this._logger.LogError(
                 "Failed to connect to Orleans Cluster. Make sure ProjectU.Cluster is running.");
-            this.appLifetime.StopApplication();
+            this._appLifetime.StopApplication();
             return;
         }
 
-        this.logger.LogInformation("Connected to Orleans Cluster");
+        this._logger.LogInformation("Connected to Orleans Cluster");
         Console.WriteLine("========================================");
         Console.WriteLine("  Welcome to ProjectU.Game Console!");
         Console.WriteLine("  Type 'help' for available commands");
@@ -79,15 +79,15 @@ public class GameHostService : BackgroundService
             },
             onKickedOut: () =>
             {
-                this.logger.LogWarning("Player session kicked out");
+                this._logger.LogWarning("Player session kicked out");
             });
 
         var processor = new CommandProcessor(session);
 
         // 注册停止时的清理逻辑
-        this.appLifetime.ApplicationStopping.Register(() =>
+        this._appLifetime.ApplicationStopping.Register(() =>
         {
-            this.logger.LogInformation("Shutting down...");
+            this._logger.LogInformation("Shutting down...");
             session.Dispose();
         });
 
@@ -115,7 +115,7 @@ public class GameHostService : BackgroundService
                 }
                 catch (Exception ex)
                 {
-                    this.logger.LogError(ex, "Error processing command: {Command}", input);
+                    this._logger.LogError(ex, "Error processing command: {Command}", input);
                 }
             }
         }
@@ -125,8 +125,8 @@ public class GameHostService : BackgroundService
         }
         finally
         {
-            this.logger.LogInformation("Goodbye!");
-            this.appLifetime.StopApplication();
+            this._logger.LogInformation("Goodbye!");
+            this._appLifetime.StopApplication();
         }
     }
 }

@@ -85,16 +85,16 @@ public static class LogContext
 
     private class CompositeDisposable : IDisposable
     {
-        private readonly IDisposable[] disposables;
+        private readonly IDisposable[] _disposables;
 
         public CompositeDisposable(params IDisposable[] disposables)
         {
-            this.disposables = disposables;
+            this._disposables = disposables;
         }
 
         public void Dispose()
         {
-            foreach (var disposable in this.disposables)
+            foreach (var disposable in this._disposables)
             {
                 disposable.Dispose();
             }

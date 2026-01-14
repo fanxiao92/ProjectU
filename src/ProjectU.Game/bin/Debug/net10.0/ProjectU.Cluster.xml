@@ -1,0 +1,157 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>ProjectU.Cluster</name>
+    </assembly>
+    <members>
+        <member name="T:ProjectU.Cluster.Grains.Implementations.PlayerGrain">
+            <summary>
+            玩家 Grain 实现
+            负责玩家状态管理、数据持久化和会话控制
+            支持持久化存储和 Token 续期机制.
+            </summary>
+        </member>
+        <member name="M:ProjectU.Cluster.Grains.Implementations.PlayerGrain.OnActivateAsync(System.Threading.CancellationToken)">
+            <inheritdoc/>
+        </member>
+        <member name="M:ProjectU.Cluster.Grains.Implementations.PlayerGrain.LoginAsync(System.String,ProjectU.Cluster.Grains.Interfaces.IGameSessionObserver)">
+            <inheritdoc/>
+        </member>
+        <member name="M:ProjectU.Cluster.Grains.Implementations.PlayerGrain.LogoutAsync(ProjectU.Cluster.Grains.Models.SessionToken)">
+            <inheritdoc/>
+        </member>
+        <member name="M:ProjectU.Cluster.Grains.Implementations.PlayerGrain.FlushDataAsync(ProjectU.Cluster.Grains.Models.SessionToken,ProjectU.Cluster.Grains.Models.PlayerData)">
+            <inheritdoc/>
+        </member>
+        <member name="M:ProjectU.Cluster.Grains.Implementations.PlayerGrain.GetDataAsync">
+            <inheritdoc/>
+        </member>
+        <member name="M:ProjectU.Cluster.Grains.Implementations.PlayerGrain.HeartbeatAsync(ProjectU.Cluster.Grains.Models.SessionToken)">
+            <inheritdoc/>
+        </member>
+        <member name="M:ProjectU.Cluster.Grains.Implementations.PlayerGrain.ValidateToken(ProjectU.Cluster.Grains.Models.SessionToken,System.String@)">
+            <summary>
+            验证 token 是否有效.
+            </summary>
+        </member>
+        <member name="M:ProjectU.Cluster.Grains.Implementations.PlayerGrain.ClonePlayerData">
+            <summary>
+            克隆玩家数据（避免返回引用）.
+            </summary>
+        </member>
+        <member name="T:ProjectU.Cluster.Grains.Interfaces.IGameSessionObserver">
+            <summary>
+            游戏会话观察者接口
+            Game 实例实现此接口以接收来自 PlayerGrain 的通知（如踢下线）.
+            </summary>
+        </member>
+        <member name="M:ProjectU.Cluster.Grains.Interfaces.IGameSessionObserver.OnKickedOut(System.String)">
+            <summary>
+            当有新登录时，旧的 Game 实例会被通知踢下线.
+            </summary>
+            <param name="reason">踢下线的原因.</param>
+        </member>
+        <member name="M:ProjectU.Cluster.Grains.Interfaces.IGameSessionObserver.OnTokenExpiring(System.DateTime)">
+            <summary>
+            Token 即将过期通知.
+            </summary>
+            <param name="expiresAt">过期时间.</param>
+        </member>
+        <member name="T:ProjectU.Cluster.Grains.Interfaces.IPlayerGrain">
+            <summary>
+            玩家 Grain 接口
+            负责玩家状态管理和持久化.
+            </summary>
+        </member>
+        <member name="M:ProjectU.Cluster.Grains.Interfaces.IPlayerGrain.LoginAsync(System.String,ProjectU.Cluster.Grains.Interfaces.IGameSessionObserver)">
+            <summary>
+            玩家登录
+            如果玩家已在其他 Game 实例登录，会通知旧实例下线.
+            </summary>
+            <param name="gameInstanceId">Game 实例 ID.</param>
+            <param name="observer">观察者引用，用于接收踢下线通知.</param>
+            <returns>登录结果，包含 token 和初始数据.</returns>
+        </member>
+        <member name="M:ProjectU.Cluster.Grains.Interfaces.IPlayerGrain.LogoutAsync(ProjectU.Cluster.Grains.Models.SessionToken)">
+            <summary>
+            玩家登出.
+            </summary>
+            <param name="token">会话令牌.</param>
+            <returns><placeholder>A <see cref="T:System.Threading.Tasks.Task"/> representing the asynchronous operation.</placeholder></returns>
+        </member>
+        <member name="M:ProjectU.Cluster.Grains.Interfaces.IPlayerGrain.FlushDataAsync(ProjectU.Cluster.Grains.Models.SessionToken,ProjectU.Cluster.Grains.Models.PlayerData)">
+            <summary>
+            Flush 本地数据到服务器
+            Game 实例定期调用此方法将累积的数据推送到服务器.
+            </summary>
+            <param name="token">会话令牌.</param>
+            <param name="data">本地累积的游戏数据.</param>
+            <returns>Flush 结果，包含服务器端最新数据.</returns>
+        </member>
+        <member name="M:ProjectU.Cluster.Grains.Interfaces.IPlayerGrain.GetDataAsync">
+            <summary>
+            获取当前玩家数据（不验证 token，用于调试）.
+            </summary>
+            <returns><placeholder>A <see cref="T:System.Threading.Tasks.Task"/> representing the asynchronous operation.</placeholder></returns>
+        </member>
+        <member name="M:ProjectU.Cluster.Grains.Interfaces.IPlayerGrain.HeartbeatAsync(ProjectU.Cluster.Grains.Models.SessionToken)">
+            <summary>
+            心跳检测，保持 token 有效.
+            </summary>
+            <param name="token">会话令牌.</param>
+            <returns>Token 是否仍然有效.</returns>
+        </member>
+        <member name="T:ProjectU.Cluster.Grains.Models.FlushResult">
+            <summary>
+            Flush 结果.
+            </summary>
+        </member>
+        <member name="T:ProjectU.Cluster.Grains.Models.LoginResult">
+            <summary>
+            登录结果.
+            </summary>
+        </member>
+        <member name="T:ProjectU.Cluster.Grains.Models.LogoutResult">
+            <summary>
+            登出结果.
+            </summary>
+        </member>
+        <member name="T:ProjectU.Cluster.Grains.Models.PlayerData">
+            <summary>
+            游戏数据，用于累积本地修改和定期 flush 到 PlayerGrain
+            包含 Token 信息以支持持久化.
+            </summary>
+        </member>
+        <member name="P:ProjectU.Cluster.Grains.Models.PlayerData.LastModifiedAt">
+            <summary>
+            Gets or sets 数据最后修改时间（用于判断哪个更新更新）.
+            </summary>
+        </member>
+        <member name="P:ProjectU.Cluster.Grains.Models.PlayerData.CurrentToken">
+            <summary>
+            Gets or sets 当前会话 Token（持久化存储，节点重启后可恢复）.
+            </summary>
+        </member>
+        <member name="P:ProjectU.Cluster.Grains.Models.PlayerData.LastHeartbeatTime">
+            <summary>
+            Gets or sets 最后一次心跳时间（用于检测过期会话）.
+            </summary>
+        </member>
+        <member name="P:ProjectU.Cluster.Grains.Models.PlayerData.IsTokenExpired">
+            <summary>
+            Gets a value indicating whether token 是否过期（检查心跳时间）.
+            </summary>
+        </member>
+        <member name="T:ProjectU.Cluster.Grains.Models.SessionToken">
+            <summary>
+            会话令牌，代表操作权限（锁）
+            只要持有有效 token，就可以操作该玩家的数据.
+            </summary>
+        </member>
+        <member name="P:ProjectU.Cluster.Grains.Models.SessionToken.IsValid">
+            <summary>
+            Gets a value indicating whether token 是否有效（未过期）.
+            </summary>
+        </member>
+    </members>
+</doc>

@@ -30,12 +30,23 @@ dotnet_naming_rule.private_fields_should_be_camel_case_with_underscore.severity 
 dotnet_naming_rule.private_fields_should_be_camel_case_with_underscore.symbols = private_fields
 dotnet_naming_rule.private_fields_should_be_camel_case_with_underscore.style = camel_case_with_underscore
 
+# 常量命名约定（PascalCase，优先级更高）
+dotnet_naming_rule.constants_should_be_pascal_case.severity = warning
+dotnet_naming_rule.constants_should_be_pascal_case.symbols = constants
+dotnet_naming_rule.constants_should_be_pascal_case.style = pascal_case
+
 # 符号规范
 dotnet_naming_symbols.interface.applicable_kinds = interface
 dotnet_naming_symbols.types.applicable_kinds = class, struct, interface, enum
 dotnet_naming_symbols.methods.applicable_kinds = method
+
+# 私有字段（非常量）使用 _camelCase
 dotnet_naming_symbols.private_fields.applicable_kinds = field
-dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private, private_protected
+
+# 常量字段使用 PascalCase
+dotnet_naming_symbols.constants.applicable_kinds = field
+dotnet_naming_symbols.constants.required_modifiers = const
 
 # 命名样式
 dotnet_naming_style.pascal_case.capitalization = pascal_case

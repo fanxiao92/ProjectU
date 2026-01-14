@@ -12,26 +12,26 @@ using ProjectU.Cluster.Grains.Interfaces;
 /// </summary>
 public class GameSessionObserver : IGameSessionObserver
 {
-    private readonly Action<string> onKickedOut;
-    private readonly Action<DateTime> onTokenExpiring;
+    private readonly Action<string> _onKickedOut;
+    private readonly Action<DateTime> _onTokenExpiring;
 
     public GameSessionObserver(
         Action<string> onKickedOut,
         Action<DateTime> onTokenExpiring)
     {
-        this.onKickedOut = onKickedOut;
-        this.onTokenExpiring = onTokenExpiring;
+        this._onKickedOut = onKickedOut;
+        this._onTokenExpiring = onTokenExpiring;
     }
 
     /// <inheritdoc/>
     public void OnKickedOut(string reason)
     {
-        this.onKickedOut(reason);
+        this._onKickedOut(reason);
     }
 
     /// <inheritdoc/>
     public void OnTokenExpiring(DateTime expiresAt)
     {
-        this.onTokenExpiring(expiresAt);
+        this._onTokenExpiring(expiresAt);
     }
 }

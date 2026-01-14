@@ -13,11 +13,11 @@ using Serilog;
 /// </summary>
 public class CommandProcessor
 {
-    private readonly PlayerSession session;
+    private readonly PlayerSession _session;
 
     public CommandProcessor(PlayerSession session)
     {
-        this.session = session;
+        this._session = session;
     }
 
     public async Task ProcessAsync(string command)
@@ -62,7 +62,7 @@ public class CommandProcessor
 
     private async Task HandleLogin(string[] args)
     {
-        if (this.session.IsLoggedIn)
+        if (this._session.IsLoggedIn)
         {
             Log.Warning("Login attempt while already logged in");
             Console.WriteLine("You are already logged in. Logout first.");
@@ -79,7 +79,7 @@ public class CommandProcessor
         var playerId = args[0];
         Console.WriteLine($"Logging in as {playerId}...");
 
-        var success = await this.session.LoginAsync(playerId);
+        var success = await this._session.LoginAsync(playerId);
         if (success)
         {
             Log.Information("Player {PlayerId} logged in successfully", playerId);
@@ -93,15 +93,15 @@ public class CommandProcessor
 
     private async Task HandleLogout()
     {
-        if (!this.session.IsLoggedIn)
+        if (!this._session.IsLoggedIn)
         {
             Log.Warning("Logout attempt while not logged in");
             Console.WriteLine("You are not logged in.");
             return;
         }
 
-        var playerId = this.session.PlayerId;
-        await this.session.LogoutAsync();
+        var playerId = this._session.PlayerId;
+        await this._session.LogoutAsync();
 
         if (playerId != null)
         {
@@ -113,7 +113,7 @@ public class CommandProcessor
 
     private async Task HandleAddHP(string[] args)
     {
-        if (!this.session.IsLoggedIn)
+        if (!this._session.IsLoggedIn)
         {
             Log.Warning("AddHP attempted while not logged in");
             Console.WriteLine("You must login first.");
@@ -127,17 +127,17 @@ public class CommandProcessor
             return;
         }
 
-        this.session.ModifyHP(value);
-        Log.Information("HP modified by {Delta}: NewHP={NewHP}", value, this.session.LocalData.HP);
-        Console.WriteLine($"HP {(value >= 0 ? "increased" : "decreased")} by {Math.Abs(value)}. Current HP: {this.session.LocalData.HP}");
+        this._session.ModifyHP(value);
+        Log.Information("HP modified by {Delta}: NewHP={NewHP}", value, this._session.LocalData.HP);
+        Console.WriteLine($"HP {(value >= 0 ? "increased" : "decreased")} by {Math.Abs(value)}. Current HP: {this._session.LocalData.HP}");
 
         // 自动 flush
-        await this.session.ManualFlushAsync();
+        await this._session.ManualFlushAsync();
     }
 
     private async Task HandleFlush()
     {
-        if (!this.session.IsLoggedIn)
+        if (!this._session.IsLoggedIn)
         {
             Log.Warning("Flush attempted while not logged in");
             Console.WriteLine("You must login first.");
@@ -146,27 +146,27 @@ public class CommandProcessor
 
         Log.Information("Manual flush triggered");
         Console.WriteLine("Flushing data to server...");
-        await this.session.ManualFlushAsync();
+        await this._session.ManualFlushAsync();
         Console.WriteLine("Flush completed.");
     }
 
     private void ShowStatus()
     {
-        if (!this.session.IsLoggedIn)
+        if (!this._session.IsLoggedIn)
         {
             Log.Warning("Status requested while not logged in");
             Console.WriteLine("You are not logged in.");
             return;
         }
 
-        var data = this.session.LocalData;
+        var data = this._session.LocalData;
         Console.WriteLine($"\n=== Player Status ===");
         Console.WriteLine($"Player ID: {data.PlayerId}");
         Console.WriteLine($"HP: {data.HP}/{data.MaxHP}");
         Console.WriteLine($"Level: {data.Level}");
         Console.WriteLine($"Experience: {data.Experience}");
         Console.WriteLine($"Status: {data.Status}");
-        Console.WriteLine($"Token Expires: {this.session.Token?.ExpiresAt.ToLocalTime()}");
+        Console.WriteLine($"Token Expires: {this._session.Token?.ExpiresAt.ToLocalTime()}");
         Console.WriteLine("=====================\n");
 
         Log.Debug(
