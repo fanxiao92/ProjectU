@@ -163,8 +163,7 @@ ProjectU/
 │   │       └── Implementations/   # Grain 实现
 │   └── ProjectU.Game/             # Console 客户端
 │       ├── Commands/              # 命令处理
-│       ├── Services/              # 服务层
-│       └── UI/                    # 用户界面
+│       └── Services/              # 服务层
 ├── .gitignore
 ├── CLAUDE.md
 └── README.md
