@@ -1,19 +1,65 @@
 <Project>
   <!--
     自动化配置：
-    在首次构建时自动安装 Husky.NET hooks
+    在首次构建时自动安装 Husky.NET 工具和 hooks
     确保团队成员只需执行 dotnet build 即可完成环境配置
   -->
 
-  <Target Name="EnsureHuskyHooksInstalled" BeforeTargets="Build" Condition="'$(HuskyAutoInstall)' == 'true'">
+  <!-- 步骤 1: 确保 Husky.NET 工具已安装 -->
+  <Target Name="EnsureHuskyToolInstalled" BeforeTargets="Build;EnsureHuskyHooksInstalled" Condition="'$(HuskyAutoInstall)' == 'true'">
+    <PropertyGroup>
+      <!-- 检查根目录的 dotnet-tools.json manifest 文件 -->
+      <ToolManifestExists>$([System.IO.File]::Exists("$(MSBuildThisFileDirectory)dotnet-tools.json"))</ToolManifestExists>
+      <!-- 设置工作目录为解决方案根目录 -->
+      <RootDir>$(MSBuildThisFileDirectory)</RootDir>
+    </PropertyGroup>
+
+    <!-- 如果 manifest 文件不存在，直接安装（会自动创建 manifest） -->
+    <Exec Command="dotnet tool install --local husky"
+          WorkingDirectory="$(RootDir)"
+          Condition="!$(ToolManifestExists)"
+          ContinueOnError="true"
+          StandardOutputImportance="low"
+          StandardErrorImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="ToolInstallExitCode" />
+    </Exec>
+
+    <!-- 如果 manifest 文件已存在，运行 tool restore 确保工具已安装 -->
+    <Exec Command="dotnet tool restore"
+          WorkingDirectory="$(RootDir)"
+          Condition="$(ToolManifestExists)"
+          ContinueOnError="true"
+          StandardOutputImportance="low"
+          StandardErrorImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="ToolRestoreExitCode" />
+    </Exec>
+
+    <Message Text="📦 Husky.NET 工具已自动安装"
+             Condition="!$(ToolManifestExists) AND $(ToolInstallExitCode) == '0'"
+             Importance="high" />
+
+    <Message Text="📦 Husky.NET 工具已恢复"
+             Condition="$(ToolManifestExists) AND $(ToolRestoreExitCode) == '0'"
+             Importance="low" />
+
+    <Message Text="⚠️  Husky.NET 工具安装失败，请手动运行 'dotnet tool install --local husky'"
+             Condition="!$(ToolManifestExists) AND $(ToolInstallExitCode) != '0'"
+             Importance="high" />
+  </Target>
+
+  <!-- 步骤 2: 确保 Husky.NET Git hooks 已安装 -->
+  <Target Name="EnsureHuskyHooksInstalled" BeforeTargets="Build" AfterTargets="EnsureHuskyToolInstalled" Condition="'$(HuskyAutoInstall)' == 'true'">
     <PropertyGroup>
       <HuskyCommand>dotnet husky install</HuskyCommand>
       <!-- 检查根目录的 .husky 文件夹（MSBuildThisFileDirectory 指向 Directory.Build.targets 所在的根目录） -->
       <HuskyCondition>$([System.IO.Directory]::Exists("$(MSBuildThisFileDirectory).husky"))</HuskyCondition>
+      <!-- 设置工作目录为解决方案根目录 -->
+      <RootDir>$(MSBuildThisFileDirectory)</RootDir>
     </PropertyGroup>
 
     <!-- 仅在 .husky 目录不存在时执行安装 -->
     <Exec Command="$(HuskyCommand)"
+          WorkingDirectory="$(RootDir)"
           Condition="!$(HuskyCondition)"
           ContinueOnError="true"
           StandardOutputImportance="low"
@@ -26,7 +72,7 @@
              Condition="!$(HuskyCondition) AND $(HuskyExitCode) == '0'"
              Importance="high" />
 
-    <Message Text="⚠️  Husky.NET 安装失败（退出码: $(HuskyExitCode)），请手动运行 'dotnet husky install'"
+    <Message Text="⚠️  Husky.NET hooks 安装失败（退出码: $(HuskyExitCode)），请手动运行 'dotnet husky install'"
              Condition="!$(HuskyCondition) AND $(HuskyExitCode) != '0'"
              Importance="high" />
 
