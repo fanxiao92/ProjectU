@@ -307,3 +307,9 @@ FodyWeavers.xsd
 # 测试结果
 TestResults/
 *.trx
+*.coverage
+*.coveragexml
+
+# 构建输出
+bin/
+obj/
