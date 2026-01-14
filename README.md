@@ -218,6 +218,43 @@ dotnet build
 dotnet clean && dotnet build
 ```
 
+## 代码质量
+
+本项目使用企业级代码质量工具链，包括 Husky.NET Git hooks、代码分析器和自动化格式化。
+
+### 自动化安装
+
+✨ **零配置体验** - 团队成员首次构建时会自动安装所有工具：
+
+```bash
+git clone <repository-url>
+cd ProjectU
+dotnet build    # 自动安装工具和 Git hooks
+```
+
+### 快速开始
+
+```bash
+# 1. 格式化代码
+dotnet format
+
+# 2. 运行测试
+dotnet test
+
+# 3. 提交代码（自动运行检查）
+git add .
+git commit -m "feat: add new feature"
+```
+
+### 代码质量工具
+
+- **Husky.NET** - Git hooks 自动化（pre-commit、commit-msg）
+- **代码分析器** - SerilogAnalyzer、StyleCop、NetAnalyzers、SonarAnalyzer
+- **自动化格式化** - 基于 .editorconfig 的代码风格检查
+- **测试框架** - xUnit、Moq、FluentAssertions
+
+**📚 详细文档**: [docs/code-quality.md](docs/code-quality.md) - 完整的开发工作流、故障排除和最佳实践
+
 ## License
 
 MIT License
